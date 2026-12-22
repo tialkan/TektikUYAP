@@ -1,6 +1,6 @@
 # Chrome Web Store başvuru metinleri
 
-Yükleme dosyası: `dist/TektikUYAP-1.0.3.zip` (oluşturmak için: `zip -qr dist/TektikUYAP-1.0.3.zip manifest.json src icons LICENSE`)
+Yükleme dosyası: `dist/TektikUYAP-1.0.3.zip` (oluşturmak için: `mkdir -p dist && rm -f dist/TektikUYAP-1.0.3.zip && zip -qr dist/TektikUYAP-1.0.3.zip manifest.json src icons LICENSE -x "*.DS_Store"`)
 
 ## Mağaza girişi
 **Ad:** TektikUYAP
@@ -37,14 +37,14 @@ UYAP portallarında kullanıcının açtığı dosyanın evraklarını toplu ola
 **Gizlilik politikası URL'si:**
 https://github.com/tialkan/TektikUYAP/blob/main/PRIVACY.md
 
-## Görseller (sizin hazırlamanız gerekenler)
-- Mağaza simgesi 128×128: `icons/icon128.png` kullanılabilir.
-- En az 1 ekran görüntüsü, 1280×800 veya 640×400 (PNG/JPEG). Öneri:
-  1. UYAP dosya sayfası + sağ altta ⬇ düğmesi
-  2. Açık panel: evrak listesi ve onay kutuları
-  3. İndirilen ZIP'in içeriği (Finder'da)
-  ⚠ Ekran görüntülerinde gerçek taraf adı, T.C. kimlik no, dosya no gibi kişisel verileri bulanıklaştırın.
-- İsteğe bağlı küçük tanıtım görseli 440×280.
+## Görseller (`store/assets/`)
+- Mağaza simgesi 128×128: `icons/icon128.png`
+- Ekran görüntüleri 1280×800: `screenshot-1.png`, `screenshot-2.png`
+- Küçük tanıtım görseli 440×280 (isteğe bağlı): `promo-440x280.png`
+- Büyük tanıtım görseli 1400×560 (isteğe bağlı): `marquee-1400x560.png`
+- Simgeleri ve tanıtım görsellerini yeniden üretmek için: `python3 store/make_assets.py` (macOS ve Pillow gerekir; ekran görüntülerini üretmez)
+
+⚠ Yeni ekran görüntülerinde gerçek taraf adı, T.C. kimlik no, dosya no gibi kişisel verileri değiştirin.
 
 ## İnceleme notu (Reviewer notes)
 UYAP portallarına yalnızca e-imza / e-Devlet ile giriş yapılabildiği için inceleme ekibine test hesabı verilemez. Eklenti yalnızca *.uyap.gov.tr üzerinde çalışır; kaynak kod GitHub'da açıktır.

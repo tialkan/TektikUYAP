@@ -1,5 +1,5 @@
 # TektikUYAP logo ve mağaza görsellerini üretir: python3 store/make_assets.py
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 F = '/System/Library/Fonts/Supplemental/'
