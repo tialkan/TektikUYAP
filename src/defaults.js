@@ -10,6 +10,13 @@ const TEKTIK_DEFAULTS = {
   },
   delayMs: 400
 };
+// Önceki sürümlerin varsayılanları. Ayarlarda kayıtlı kalmışsa güncel varsayılan kullanılır.
+// Bir varsayılan değişirse eskisi buraya eklenmelidir.
+const TEKTIK_ESKI_SABLONLAR = ['/download_document_brd.uyap?evrakId={evrakId}&dosyaId={dosyaId}']; // 1.0.0
+function tektikSablon(kayitli, portal) {
+  const v = kayitli && kayitli[portal];
+  return typeof v === 'string' && v && !TEKTIK_ESKI_SABLONLAR.includes(v) ? v : TEKTIK_DEFAULTS.templates[portal];
+}
 function tektikPortal(host) {
   if (/avukat/i.test(host)) return 'avukat';
   if (/bilirkisi/i.test(host)) return 'bilirkisi';
