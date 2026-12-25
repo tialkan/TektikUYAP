@@ -39,7 +39,7 @@ https://github.com/tialkan/TektikUYAP/blob/main/PRIVACY.md
 
 ## Görseller (`store/assets/`)
 - Mağaza simgesi 128×128: `icons/icon128.png`
-- Ekran görüntüleri 1280×800 (en az 1 tane gerekir): tamamen kurgusal verilerle yeniden hazırlanacak.
+- Ekran görüntüleri 1280×800 (tüm veriler kurgusal): `screenshot-1.png`, `screenshot-2.png`
 - Küçük tanıtım görseli 440×280 (isteğe bağlı): `promo-440x280.png`
 - Büyük tanıtım görseli 1400×560 (isteğe bağlı): `marquee-1400x560.png`
 - Simgeleri ve tanıtım görsellerini yeniden üretmek için: `python3 store/make_assets.py` (macOS ve Pillow gerekir; ekran görüntülerini üretmez)
