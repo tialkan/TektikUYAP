@@ -65,7 +65,7 @@ Tarih: 22 Aralık 2026 · İncelenen sürüm: 1.0.3 · Satır numaraları bu sü
 | No | Konu | Öneri |
 |---|---|---|
 | K1 | **Kişisel veri.** Eski kod yorumlarındaki dosya bilgisi git geçmişinden temizlendi. 1.0.3 paketi bu bilgiyi içerir. | Paket yenilenmeli, eski ZIP dağıtılmamalı. |
-| K2 | **Ekran görüntüsü.** `screenshot-1.png` gerçek bir oturumdan düzenlenmiş gibi duruyor. Okunabilir ad ya da kimlik no bulunmadı; dosya satırları, roller, tarihler ve saatler gerçek kalmış olabilir. | Bu değerlerin kurgusal olduğunu doğrulayın. |
+| K2 | **Ekran görüntüleri.** Eski görseller kaldırıldı. | Mağaza için en az bir görseli tamamen kurgusal verilerle yeniden hazırlayın. |
 | K3 | **Mağaza veri beyanı.** `WEBSTORE.md:35` "hiçbir veri türü işaretlenmez" diyor. [Google'ın SSS'si](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) yerel işlemeyi de beyan kapsamında sayıyor. | Formdaki "web sitesi içeriği" türünü değerlendirin; aynı SSS bir "Limited Use" beyanı da istiyor. |
 | K4 | **Gizlilik metni.** `PRIVACY.md:8` "saklanmaz, işlenmez" diyor, 11-12. satırlar işlendiğini anlatıyor. 13. satır `storage.sync` eşitlemesini anmıyor. `WEBSTORE.md:21` "hiçbir sunucuya" yerine "UYAP dışında hiçbir sunucuya" demeli. | Metni düzeltin ya da ayarları `storage.local`'e taşıyın. |
 
