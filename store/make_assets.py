@@ -55,7 +55,7 @@ def promo(w, h, path, big):
     for i, s in enumerate(lines):
         d.text((x, h*(.5 + i*.1)), s, font=t2, fill=(255, 225, 230))
     t3 = ImageFont.truetype(F + 'Arial Bold.ttf', int(h * (.05 if big else .043)))
-    d.text((x, h*.76), 'Açık kaynak · Ücretsiz · Veri toplamaz', font=t3, fill=(255, 200, 210))
+    d.text((x, h*.76), 'Açık kaynak · Ücretsiz · Geliştiriciye veri göndermez', font=t3, fill=(255, 200, 210))
     bg.convert('RGB').save(path)
 
 promo(440, 280, f'{ROOT}/store/assets/promo-440x280.png', False)

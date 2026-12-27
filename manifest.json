@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "TektikUYAP",
   "version": "1.1.0",
-  "description": "Avukat, Bilirkişi ve Vatandaş UYAP portallarında seçili dosyanın tüm evraklarını tek tıkla ZIP olarak indirir.",
+  "description": "UYAP'ta açtığınız dosyanın seçtiğiniz evraklarını tek ZIP olarak indirin. Açık kaynak. Resmî UYAP uygulaması değildir.",
   "permissions": [
     "storage"
   ],
