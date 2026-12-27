@@ -1,0 +1,43 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { ortamKur } from '../yardimci/chrome.mjs'; import { HATA_DOSYASI, METIN, SEC } from '../yardimci/arayuz.mjs';
+const o = await ortamKur('agac');
+
+test('evrak ağacı: sayaç, ZIP adı, içerik ve istekler', async () => {
+  const p = await o.portal('/agac'); assert.equal(await p.sayac(), 3);
+  const { durum, zip, icerik } = await p.indir();
+  assert.match(durum, METIN.tamam(2, 1));
+  assert.equal(zip, '2026_11 - Test 11. Mahkemesi - Dosya - evraklar.zip');
+  assert.deepEqual(icerik.map(d => d.ad), ['001 - Evrak ev101 - 01_02_2026.pdf', '002 - Evrak ev102 - 01_02_2026.pdf', HATA_DOSYASI]);
+  assert.equal(icerik[0].veri.toString(), '%PDF-1.4 test');
+  assert.match(icerik[2].veri.toString(), /ev103/);
+  assert.deepEqual(o.srv.istekler.map(i => [i.yol, i.evrakId, i.dosyaId, i.yargiTuru]), ['ev101', 'ev102', 'ev103'].map(e => ['/download_document_brd.uyap', e, 'DOSYA1', '1']));
+  await p.kapat();
+});
+test('Danıştay ve Yargıtay evrakı kendi servisinden istenir', async () => {
+  for (const [yol, servis] of [['/danistay', 'danistay'], ['/yargitay', 'yargitay']]) {
+    o.srv.istekler.length = 0;
+    const p = await o.portal(yol); await p.indir(); await p.kapat();
+    assert.deepEqual(o.srv.istekler.map(i => i.yol), [`/download_document_${servis}_brd.uyap`]);
+  }
+});
+test('"Son 20 Evrak" kopyası atlanır, adı benzeyen gerçek evrak kalır', async () => {
+  const p = await o.portal('/kopya'); await p.panelAc(); assert.deepEqual(await p.kutular(), ['asil1']); await p.kapat();
+});
+test('boştaki sayfada sayaç kendini tetiklemez', async () => {
+  const p = await o.portal('/agac');
+  assert.equal(await p.ev(`new Promise(c => { let n = 0; new MutationObserver(m => n += m.length).observe(${p.oge(SEC.sayac)}, { childList: true, characterData: true, subtree: true }); setTimeout(() => c(n), 3500) })`), 0);
+  await p.kapat();
+});
+test('"Tümü" kapalıyken temizlenen liste işaretsiz döner', async () => {
+  const p = await o.portal('/agac'); await p.panelAc();
+  await p.tikla(SEC.hepsi); await p.tikla(SEC.temizle); await p.sayacBekle(3);
+  assert.equal((await p.kutular()).length, 3); assert.deepEqual(await p.kutular(':checked'), []); await p.kapat();
+});
+test('sonradan değişen ve sonra gizlenen başlık ZIP adında kalır', async () => {
+  const p = await o.portal('/agac'), beklenen = '2026_99 - Yeni - Dosya - evraklar.zip';
+  await p.ev(`document.querySelector('h4').textContent = '2026/99 - Yeni - Dosya'`); await p.uyu(900); // gözlemci en geç 700 ms'de tarar
+  assert.equal((await p.indir()).zip, beklenen);
+  await p.ev(`document.querySelector('h4').style.display = 'none'`); await p.uyu(1700); // stil değişimini yalnız 1,5 sn'lik tarama görür
+  assert.equal((await p.indir()).zip, beklenen); await p.kapat();
+});
+test('yakalanmamış hata yok', () => assert.deepEqual(o.istisnalar, []));
