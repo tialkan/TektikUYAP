@@ -45,11 +45,11 @@
     const gosterge = kapsam.querySelector('#dynamic_doc_page li.active, #pageNumberSpan');
     const sayfa = gosterge ? Number((gosterge.textContent.match(/\d+/) || [])[0]) || null : null;
     // Dosya başlığı: "2026/1 - Örnek Asliye Ceza Mahkemesi - Talimat Dosyası" biçimindeki görünür başlık
-    // Önce evrakların bulunduğu pencerede aranır: arkada başka bir dosyanın başlığı görünüyor olabilir
+    // Yalnız evrakların bulunduğu pencerede aranır: arkada başka bir dosyanın başlığı görünüyor olabilir
     const baslikBul = (k) => [...k.querySelectorAll('.modal-title, h4, .caption')]
       .map(b => ({ b, t: duzelt(b.textContent) }))
       .find(({ b, t }) => t.length < 200 && /^\d{4}\/\d+\s*-/.test(t) && gorunur(b));
-    const baslik = baslikBul(kapsam) || (kapsam === document ? null : baslikBul(document));
+    const baslik = baslikBul(kapsam);
     // "Dosyaya Eklenen Son 20 Evrak" klasörü "Tüm Evraklar"ın kopyasıdır; tekrar indirmemek için atlanır
     const SON = /son\s*\d+\s*evrak/i;
     const klasorde = (el, re) => {
@@ -117,7 +117,7 @@
         <input type="search" id="tektik-ara" aria-label="Evrak ara" placeholder="Evrak adı veya tarih ara">
         <label><input type="checkbox" id="tektik-hepsi"><span id="tektik-hepsi-yazi"></span></label>
         <ul id="tektik-liste" aria-label="Evraklar"></ul>
-        <p id="tektik-sifirlandi" class="uyari" hidden>Liste yenilendi ve tüm evraklar yeniden seçildi. İndirmeden önce seçiminizi kontrol edin.</p>
+        <p id="tektik-sifirlandi" class="uyari" hidden></p>
         <p id="tektik-eksik" class="uyari" hidden></p>
         <p class="not">Yalnızca UYAP'ta açtığınız sayfalardaki evraklar listelenir.</p>
         <p id="tektik-sure" class="not"></p>
@@ -155,9 +155,10 @@
   const isaretsiz = new Set();
   let isaretDosyasi = null;
   const secilenler = () => [...evraklar.values()].filter(e => !isaretsiz.has(e.evrakId));
+  function listeUyar(t) { yaz('#tektik-sifirlandi', t); $('#tektik-sifirlandi').hidden = false; duyur(t); }
   function isaretleriDenetle() {
     if (T.sonDosyaId !== isaretDosyasi) { isaretDosyasi = T.sonDosyaId; isaretsiz.clear(); $('#tektik-sifirlandi').hidden = true; }
-    if ([...isaretsiz].some(id => !evraklar.has(id))) { isaretsiz.clear(); $('#tektik-sifirlandi').hidden = false; duyur($('#tektik-sifirlandi').textContent); }
+    if ([...isaretsiz].some(id => !evraklar.has(id))) { isaretsiz.clear(); listeUyar('Liste yenilendi ve tüm evraklar yeniden seçildi. İndirmeden önce seçiminizi kontrol edin.'); }
   }
   const etiket = (e) => `${e.ad}${e.tarih ? ' — ' + e.tarih : ''}${e.bagli ? ' (bağlı dosya)' : ''}`;
   const gorunenKutular = () => [...$('#tektik-liste').querySelectorAll('li:not([hidden]) input')];
@@ -356,7 +357,7 @@
     const once = secilenler().length;
     domTara();
     const n = secilenler().length;
-    if (n !== once) return duyur(`Liste değişti: ${n} evrak seçili.`);
+    if (n !== once) return listeUyar(`Liste değişti: ${n} evrak seçili. Kontrol edip yeniden indirin.`);
     if (!n) return;
     if (n <= 100) return secilenleriIndir();
     yaz('#tektik-teyit-yazi', `${n} evrakın indirilmesi en az ${enAzSure(n)} sürer. Bu sürede sekmeyi kapatmayın, bu sekmede başka sayfaya geçmeyin ve bilgisayarı uyku moduna almayın. İstediğiniz an durdurabilirsiniz; inen evraklar kaydedilir.`);
@@ -367,7 +368,7 @@
   tik('#tektik-baslat', () => {
     if (secimImzasi() === teyitli) return void secilenleriIndir();
     halYap('liste', '#tektik-hepsi');
-    duyur('Liste değişti. Seçiminizi kontrol edip yeniden indirin.');
+    listeUyar('Liste değişti. Seçiminizi kontrol edip yeniden indirin.');
   });
   $('#tektik-vazgec').onclick = () => halYap('liste', '#tektik-indir');
   tik('#tektik-devam', () => { const k = kalan; if (k) baslat(async () => k); });

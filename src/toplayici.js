@@ -168,7 +168,7 @@ function tektikToplayici() {
   }
 
   // Ekrandaki evrak ağacı. sayfa: ekranda sayfa göstergesi varsa numarası, yoksa null (o zaman kayıtlar birikir).
-  let agacImza = null;
+  let agacImza = null, bekleme = 0;
   // Aynı evraklar yeni kimliklerle mi geldi? Ortak kimlik yok ama adların en az yarısı aynıysa evet.
   function yenidenCizildi(eski, yeni) {
     const kimlik = new Set(eski.map(k => k.evrakId)), ad = new Set(eski.map(k => k.ad + '~' + k.tarih));
@@ -185,15 +185,19 @@ function tektikToplayici() {
       if (acik && acik.kaynak === 'ag' && (!dosyaId || acik.dosyalar.has(dosyaId))) { agacImza = imza; return; }
       const ikiz = sayfa && acik && acik.kaynak === 'agac' && acik.anahtar === anahtar && [...acik.sayfalar].find(([q, v]) => q !== sayfa && kimlikler(v.kayitlar) === kimlikler(kayitlar));
       // Gösterge değişti ama ağaç hâlâ önceki sayfanın: yeni sayfa yüklenene kadar beklenir
-      if (ikiz && !ikiz[1].onceki) return;
+      // Uzun süre öyle kalırsa hangi sayfa olduğu bilinemez: öbür sayfa "görülmedi" sayılır, kullanıcı uyarılır
+      if (ikiz && !ikiz[1].onceki && ++bekleme < 8) return;
+      bekleme = 0;
       agacImza = imza;
       if (!acik || acik.kaynak !== 'agac' || acik.anahtar !== anahtar) ac(anahtar, dosyaId || null, 'agac', 0, '');
       const s = sayfa || 'tek', eski = acik.sayfalar.get(s);
       acik.toplam = (sayfa && toplam) || 1;
       if (!sayfa && eski && !(eski.gecici && !gecici) && !yenidenCizildi(eski.kayitlar, kayitlar)) kayitlar = [...new Map([...eski.kayitlar, ...kayitlar].map(k => [k.evrakId, k])).values()];
       // Ağaç göstergeden önce yenilendiyse yeni sayfa bir an eskisinin yerine yazılmıştır: eski sayfa geri konur
-      if (ikiz) acik.sayfalar.set(ikiz[0], { t: 0, kayitlar: ikiz[1].onceki });
-      const ayni = eski && kimlikler(eski.kayitlar) === kimlikler(kayitlar);
+      if (ikiz && ikiz[1].onceki) acik.sayfalar.set(ikiz[0], { t: 0, kayitlar: ikiz[1].onceki });
+      else if (ikiz) acik.sayfalar.delete(ikiz[0]);
+      // Ortak evrak varsa aynı sayfa büyümüştür (ör. ek yüklendi); eski hali geri konmamalı
+      const ayni = eski && (eski.gecici || eski.kayitlar.some(e => kayitlar.some(k => k.evrakId === e.evrakId)));
       acik.sayfalar.set(s, { t: 0, kayitlar, gecici, onceki: ayni ? eski.onceki : sayfa && eski && !yenidenCizildi(eski.kayitlar, kayitlar) ? eski.kayitlar : null });
       yenidenKur();
     }

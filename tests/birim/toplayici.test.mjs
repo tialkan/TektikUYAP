@@ -63,3 +63,8 @@ test('numarasız ilk istek ve kayan sayfa sınırı eksik sayfa uyarısını giz
 test('başka yanıttaki dosya adı, kimliği bilinen dosyaya verilmez', () => {
   const T = kur(); T.yanitEkle([{ evrakId: 'a01', dosyaId: 'AAA' }], null); T.yanitEkle({ evrakSayisi: 1, dosyaNo: '2026/99', birimAdi: 'X' }, null); assert.equal(T.zipAdi('AAA'), 'UYAP Dosya AAA');
 });
+test('sayfalı ağaç: büyüyen sayfa eski haline dönmez, çözülemeyen sayfa eksik sayılır', () => {
+  const T = kur(); agac(T, 'A', 1, 2, ['a01']); agac(T, 'A', 1, 2, ['a01', 'ek1']); agac(T, 'A', 2, 2, ['a01', 'ek1']); agac(T, 'A', 2, 2, ['b01']); assert.deepEqual(idler(T), ['a01', 'ek1', 'b01']);
+  const U = kur(), ayni = (s, k) => U.agacEkle({ dosyaId: 'A', sayfa: s, toplam: 2, yargiTuru: '1', kayitlar: k.map(evrakId => ({ evrakId, ad: 'Tebligat', tarih: '' })) });
+  ayni(1, ['a01']); ayni(1, ['b01']); for (let i = 0; i < 9; i++) ayni(2, ['b01']); assert.deepEqual(idler(U), ['b01']); assert.deepEqual([...U.eksikSayfalar], [1]);
+});

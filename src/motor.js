@@ -134,7 +134,7 @@ const TektikMotor = (() => {
         else if (boyut >= azamiBoyut && i < isler.length - 1) s.durdu = 'boyut';
       } catch (e) {
         if (e.tur === 'iptal') { s.durdu = 'iptal'; break; } // bu evrak "denenmedi" sayılır
-        if (is.grup && e.kod === 403) e.tur = 'yetki'; // oturum açık, yalnız bu bağlı dosyaya izin yok
+        if (is.grup && e.kod === 403 && ret.get(is.grup) !== -1) e.tur = 'yetki'; // bu bağlı dosyaya izin yok; daha önce indiyse oturum kapanmıştır
         s.hatali.push({ is, neden: e.message, ozet: e.ozet });
         if (is.grup && e.tur === 'yetki') { if (ret.get(is.grup) !== -1) ret.set(is.grup, (ret.get(is.grup) || 0) + 1); continue; }
         ardisik++;

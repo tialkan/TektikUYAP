@@ -19,6 +19,6 @@ test('Avukat listesi: ekler ve bağlı dosya kalır, yenileme yinelemez, sayfala
 test('teyit ekranı açıkken liste değişirse indirme başlamaz', async () => {
   const p = await o.portal('/bos'); const liste = (d, n) => p.json({ dosyaId: d, evraklar: Array.from({ length: n }, (_, i) => ({ evrakId: d + '-' + i, dosyaId: d })) });
   await liste('T1', 101); await p.indirBasla(); assert.equal(await p.hal(), 'teyit'); await liste('T2', 2); o.srv.istekler.length = 0;
-  await p.tikla('#tektik-baslat'); await p.uyu(900); assert.equal(await p.hal(), 'liste'); assert.equal(o.srv.istekler.length, 0); await p.kapat();
+  await p.tikla('#tektik-baslat'); await p.uyu(900); assert.equal(await p.hal(), 'liste'); assert.match(await p.metin('#tektik-sifirlandi'), /Liste değişti/); assert.equal(o.srv.istekler.length, 0); await p.kapat();
 });
 test('yakalanmamış hata yok', () => assert.deepEqual(o.istisnalar, []));

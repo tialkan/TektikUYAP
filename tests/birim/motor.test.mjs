@@ -24,6 +24,7 @@ test('429 ve engel metni hemen durdurur', async () => {
 test('yetki olmayan bağlı dosya ana dosyayı durdurmaz', async () => {
   const ret = { f: yanit('Evraka yetkiniz yok'), grup: 'B' }, { s, istek } = await kos([ret, ret, ret, ret, yanit('%PDF-')]); assert.deepEqual([s.inen.length, s.hatali.length, s.durdu, istek.length], [1, 4, null, 3]);
   const y403 = { f: yanit('', 403), grup: 'B' }, r = await kos([y403, y403, y403, yanit('%PDF-')]); assert.deepEqual([r.s.inen.length, r.s.durdu, r.istek.length], [1, null, 3]);
+  const u = await kos([{ f: yanit('%PDF-'), grup: 'B' }, y403, y403, y403]); assert.deepEqual([u.s.durdu, u.istek.length], ['oturum', 2]);
 });
 test('dosya adı: yön çeviren karakter, sonda nokta ve çalışabilir uzantı', () => {
   const { al } = baglam(kaynaklar), Y = al('TektikYanit'), u = (cd, g = 'x') => Y.uzanti(new Response('', { headers: { 'content-disposition': cd } }), new TextEncoder().encode(g));
