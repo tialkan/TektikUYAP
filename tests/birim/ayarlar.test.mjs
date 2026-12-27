@@ -19,19 +19,25 @@ test('kayıtlı şablon: özel olan kalır; eski varsayılan, boş ve bozuk kay�
 });
 
 // options.js, küçük bir sahte document/chrome.storage ile
-async function sayfa(kayitli = {}) {
+const alan = (d) => ({ get: async (k) => duz(typeof k === 'string' ? { [k]: d[k] } : Object.fromEntries(k.filter(x => x in d).map(x => [x, d[x]]))), set: async (v) => { Object.assign(d, duz(v)); }, remove: async (k) => { for (const x of [].concat(k)) delete d[x]; } });
+async function sayfa(kayitli = {}, eski = {}) {
   const ogeler = {}, depo = structuredClone(kayitli);
-  const oge = (id) => ogeler[id] ??= { d: '', get value() { return this.d; }, set value(v) { this.d = String(v); }, textContent: '', disabled: id === AYAR.kaydet || id === AYAR.sifirla };
-  baglam(['src/defaults.js', 'src/options.js'], {
+  const oge = (id) => ogeler[id] ??= { d: '', get value() { return this.d; }, set value(v) { this.d = String(v); }, textContent: '', setAttribute() {}, focus() {}, disabled: id === AYAR.kaydet || id === AYAR.sifirla };
+  baglam(['src/defaults.js', 'src/ayar.js', 'src/options.js'], {
     document: { getElementById: oge, querySelector: () => ({ textContent: 'Etiket' }) },
-    chrome: { storage: { [DEPO.alan]: { get: async (v) => ({ ...v, ...depo }), set: async (v) => { Object.assign(depo, duz(v)); }, clear: async () => { for (const k in depo) delete depo[k]; } } } },
+    chrome: { storage: { sync: alan(eski), [DEPO.alan]: alan(depo) } },
   });
   while (oge(AYAR.kaydet).disabled) await new Promise(c => setImmediate(c)); // ilk yükleme
-  return { oge, depo, bas: async (id) => { await oge(id).onclick(); return oge(AYAR.durum).textContent; } };
+  return { oge, depo, eski, bas: async (id) => { await oge(id).onclick(); return oge(AYAR.durum).textContent; } };
 }
-test('bekleme süresi: boş → varsayılan, eksi → 0, sayı → kendisi', async () => {
+test('bekleme süresi: boş → varsayılan, tabanın altı → 3000, üstü → kendisi', async () => {
   const s = await sayfa();
-  for (const [g, b] of [['', V.delayMs], ['-5', 0], ['0', 0], ['250', 250]]) { s.oge(AYAR.bekleme).value = g; assert.match(await s.bas(AYAR.kaydet), METIN.kaydedildi); assert.equal(s.depo[DEPO.bekleme], b); }
+  for (const [g, b] of [['', V.delayMs], ['-5', 3000], ['400', 3000], ['5000', 5000]]) { s.oge(AYAR.bekleme).value = g; assert.match(await s.bas(AYAR.kaydet), METIN.kaydedildi); assert.equal(s.depo[DEPO.bekleme], b); }
+});
+test('eşitlenmiş eski ayar bir kez taşınır; sıfırlama geri getirmez', async () => {
+  const s = await sayfa({}, { [DEPO.sablonlar]: { avukat: '/ozel?{evrakId}' }, [DEPO.bekleme]: 400 });
+  assert.equal(s.oge('avukat').value, '/ozel?{evrakId}'); assert.equal(s.oge(AYAR.bekleme).value, '3000'); assert.ok(DEPO.sablonlar in s.eski, 'eşitlenen kopya kendiliğinden silinmemeli');
+  assert.match(await s.bas(AYAR.sifirla), METIN.varsayilan); assert.equal(s.oge('avukat').value, V.templates.avukat); assert.deepEqual(s.eski, {});
 });
 test('1.0.0 kaydı güncel varsayılanla gösterilir ve kaydedilince saklanmaz', async () => {
   const s = await sayfa({ [DEPO.sablonlar]: { vatandas: eski[0] } });
@@ -39,6 +45,6 @@ test('1.0.0 kaydı güncel varsayılanla gösterilir ve kaydedilince saklanmaz',
 });
 test('geçersiz şablon kaydedilmez', async () => {
   const s = await sayfa();
-  for (const v of ['/d.uyap?evrakId=E9', 'https://[bozuk/{evrakId}']) { s.oge('avukat').value = v; assert.match(await s.bas(AYAR.kaydet), METIN.kaydedilmedi); }
-  assert.deepEqual(s.depo, {});
+  for (const v of ['/d.uyap?evrakId=E9', 'https://[bozuk/{evrakId}', 'https://ornek.invalid/{evrakId}', '//ornek.invalid/{evrakId}']) { s.oge('avukat').value = v; assert.match(await s.bas(AYAR.kaydet), METIN.kaydedilmedi); }
+  assert.ok(!(DEPO.sablonlar in s.depo));
 });

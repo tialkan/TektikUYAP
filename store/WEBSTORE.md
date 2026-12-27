@@ -1,6 +1,6 @@
 # Chrome Web Store başvuru metinleri
 
-Yükleme dosyası: `dist/TektikUYAP-1.0.3.zip` (oluşturmak için: `mkdir -p dist && rm -f dist/TektikUYAP-1.0.3.zip && zip -qr dist/TektikUYAP-1.0.3.zip manifest.json src icons LICENSE -x "*.DS_Store"`)
+Yükleme dosyası: `dist/TektikUYAP-1.1.0.zip` (oluşturmak için: `mkdir -p dist && rm -f dist/TektikUYAP-1.1.0.zip && zip -qr dist/TektikUYAP-1.1.0.zip manifest.json src icons LICENSE -x "*.DS_Store"`)
 
 ## Mağaza girişi
 **Ad:** TektikUYAP

@@ -3,37 +3,53 @@ const el = (id) => document.getElementById(id);
 const durum = (t) => (el('durum').textContent = t);
 
 async function yukle() {
-  const s = await chrome.storage.sync.get({ templates: {}, delayMs: TEKTIK_DEFAULTS.delayMs });
+  const s = await tektikAyarOku();
   alanlar.forEach(k => (el(k).value = tektikSablon(s.templates, k)));
+  el('delayMs').min = TEKTIK_ENAZ_MS;
   el('delayMs').value = s.delayMs;
-}
-function sablonHatasi(v) {
-  if (!v.includes('{evrakId}')) return 'şablonda {evrakId} yok; bu haliyle her seferinde aynı evrak iner';
-  try { new URL(v, 'https://avukat.uyap.gov.tr'); } catch (_) { return 'adres geçersiz'; }
-  return null;
 }
 async function kaydet() {
   const templates = {};
+  alanlar.forEach(k => el(k).setAttribute('aria-invalid', 'false'));
   for (const k of alanlar) {
-    const v = el(k).value.trim();
+    const v = tektikYol(el(k).value);
     // Varsayılanla aynı olan saklanmaz; böylece sonraki sürümlerde düzelen varsayılan bu kullanıcıya da ulaşır
     if (!v || v === TEKTIK_DEFAULTS.templates[k]) continue;
-    const hata = sablonHatasi(v);
-    if (hata) { durum(`Kaydedilmedi. ${document.querySelector(`label[for="${k}"]`).textContent}: ${hata}.`); return; }
+    const hata = tektikSablonHatasi(v);
+    if (hata) {
+      el(k).setAttribute('aria-invalid', 'true');
+      el('gelismis').open = true;
+      el(k).focus();
+      durum(`Kaydedilmedi. ${document.querySelector(`label[for="${k}"]`).textContent}: ${hata}.`);
+      return;
+    }
     templates[k] = v;
   }
-  const ms = el('delayMs').value.trim() === '' ? NaN : Number(el('delayMs').value);
-  await chrome.storage.sync.set({ templates, delayMs: Number.isFinite(ms) ? Math.max(0, ms) : TEKTIK_DEFAULTS.delayMs });
+  const ms = Number(el('delayMs').value) || TEKTIK_DEFAULTS.delayMs;
+  await chrome.storage.local.set({ templates, delayMs: Math.max(TEKTIK_ENAZ_MS, ms), tasindi: true });
   await yukle();
-  durum('Kaydedildi.');
+  durum(ms < TEKTIK_ENAZ_MS ? `Kaydedildi. Bekleme en az ${TEKTIK_ENAZ_MS} olabilir; bu değere yükseltildi.` : 'Kaydedildi.');
 }
 async function sifirla() {
-  await chrome.storage.sync.clear();
+  await chrome.storage.local.set({ tasindi: true }); // eski sync kaydı yeniden kopyalanmasın
+  await chrome.storage.local.remove(['templates', 'delayMs']);
+  await chrome.storage.sync.remove(['templates', 'delayMs']).catch(() => {}); // 1.0.x sürümlerinin eşitlediği kopya
   await yukle();
+  alanlar.forEach(k => el(k).setAttribute('aria-invalid', 'false'));
   durum('Varsayılan ayarlara dönüldü.');
+}
+function onayYaz(onay) {
+  el('onayGeri').hidden = !onay;
+  el('onayDurum').textContent = onay ? 'TektikUYAP\'ın UYAP sayfalarını okumasına onay verdiniz.' : 'Onay verilmedi. Onay vermek için UYAP sayfasındaki TektikUYAP düğmesini açın.';
+}
+async function onayGeri() {
+  await chrome.storage.local.remove('onay');
+  onayYaz(null);
+  el('onayDurum').textContent = 'Onayınız geri alındı. Eklenti UYAP sayfalarını artık okumuyor.';
 }
 const calistir = (is) => () => is().catch(e => durum('Hata: ' + e.message));
 el('kaydet').onclick = calistir(kaydet);
 el('sifirla').onclick = calistir(sifirla);
+el('onayGeri').onclick = calistir(onayGeri);
 // Düğmeler ayarlar yüklenince açılır; yoksa boş alanlar kaydedilebilir
-calistir(async () => { await yukle(); el('kaydet').disabled = el('sifirla').disabled = false; })();
+calistir(async () => { await yukle(); el('kaydet').disabled = el('sifirla').disabled = false; onayYaz((await chrome.storage.local.get('onay')).onay); })();

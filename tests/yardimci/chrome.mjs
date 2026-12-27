@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'; import fs from 'node:fs'; import pat
 import { after } from 'node:test';
 import { EKLENTI, geciciDizin, zipOku } from './ortak.mjs';
 import { sunucuBaslat } from './sunucu.mjs';
-import { AYAR, DEPO, KANCA_ILETISI, KOK, SEC } from './arayuz.mjs';
+import { AYAR, DEPO, HAL, KANCA_ILETISI, KOK, SEC, TABAN } from './arayuz.mjs';
 
 const ADAYLAR = {
   darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium'],
@@ -14,10 +14,15 @@ const uyu = (ms) => new Promise(c => setTimeout(c, ms));
 const J = JSON.stringify;
 const SURE = Number(process.env.TEKTIK_SURE) || 30_000; // tek adım için üst sınır; çok yüklü makinede artırılır
 
-export async function ortamKur(ad, { bekleme = 0 } = {}) {
+export async function ortamKur(ad, { taban = 0, onay = true } = {}) {
   const chrome = process.env.CHROME_BIN || ADAYLAR.find(y => fs.existsSync(y));
   if (!chrome) throw new Error('Chrome bulunamadı; CHROME_BIN ile yolunu verin.');
   const dizin = geciciDizin(ad), inen = path.join(dizin, 'inen'); fs.mkdirSync(inen);
+  const eklenti = path.join(dizin, 'eklenti');
+  for (const y of ['manifest.json', 'src', 'icons']) fs.cpSync(path.join(EKLENTI, y), path.join(eklenti, y), { recursive: true });
+  const td = path.join(eklenti, TABAN.dosya), tk = fs.readFileSync(td, 'utf8');
+  if (!tk.includes(TABAN.satir)) throw new Error('TABAN satırı bulunamadı: ' + TABAN.satir);
+  fs.writeFileSync(td, tk.replace(TABAN.satir, TABAN.yeni(taban)));
   let srv, ch;
   const oldur = () => { if (ch && ch.exitCode === null && ch.signalCode === null) ch.kill('SIGKILL'); };
   const sil = () => fs.rmSync(dizin, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -64,7 +69,7 @@ export async function ortamKur(ad, { bekleme = 0 } = {}) {
     bekleyen.set(id, { c, h, t, y }); ch.stdio[3].write(J({ id, method: y, params, sessionId }) + '\0');
   });
 
-  const { id: eklentiId } = await cdp('Extensions.loadUnpacked', { path: EKLENTI });
+  const { id: eklentiId } = await cdp('Extensions.loadUnpacked', { path: eklenti });
   await cdp('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: inen, eventsEnabled: true });
 
   async function ac(url, hazir) {
@@ -85,20 +90,31 @@ export async function ortamKur(ad, { bekleme = 0 } = {}) {
     const g = await cdp('Page.navigate', { url }, sessionId);
     if (g.errorText) throw new Error(`${url}: ${g.errorText}`);
     await bekle(`location.href !== 'about:blank' && document.readyState === 'complete' && !!(${hazir})`);
-    return { ev, bekle, kapat: () => cdp('Target.closeTarget', { targetId }) };
+    const fare = (type, x, y) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }, sessionId);
+    /** Gerçek (isTrusted) tıklama: öğe görünür olmalı ve üstü kapalı olmamalı. */
+    const tikla = async (oge) => {
+      const k = await ev(`(() => { const e = ${oge}; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })()`);
+      if (!k) throw new Error('tıklanacak öğe görünmüyor: ' + oge);
+      await fare('mousePressed', ...k); await fare('mouseReleased', ...k);
+    };
+    const tus = async (key, code = key) => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: { Escape: 27, Tab: 9 }[key] }, sessionId); };
+    return { ev, bekle, tikla, tus, cdp: (y, v) => cdp(y, v, sessionId), kapat: () => cdp('Target.closeTarget', { targetId }) };
   }
 
-  const o = { srv, cdp, uyu, istisnalar, eklentiId };
+  const o = { srv, cdp, uyu, istisnalar, eklentiId, onayli: onay };
+  o.istekBekle = async (n) => { for (let son = Date.now() + SURE; srv.istekler.length < n; await uyu(20)) if (Date.now() > son) throw new Error(`${n} istek beklendi, ${srv.istekler.length} geldi`); };
   o.portal = async (yol, ad = 'vatandas') => {
     const oge = (s) => `${KOK}.querySelector(${J(s)})`;
     const p = await ac(`https://${ad}.uyap.gov.tr${yol}`, oge(SEC.dugme));
-    p.tikla = (s) => p.ev(`${oge(s)}.click()`);
+    const bas = p.tikla; p.tikla = (s) => bas(oge(s));
+    if (o.onayli) await p.bekle(`/^\\d+$/.test(${oge(SEC.sayac)}.textContent)`);
     p.metin = (s) => p.ev(`${oge(s)}.textContent`);
     p.sayac = () => p.metin(SEC.sayac).then(Number);
     p.sayacBekle = (n) => p.bekle(`${oge(SEC.sayac)}.textContent === ${J(String(n))}`);
     p.panelAc = () => p.ev(`${oge(SEC.panel)}.hidden && ${oge(SEC.dugme)}.click()`);
     p.kutular = (ek = '') => p.ev(`[...${KOK}.querySelectorAll(${J(SEC.kutu + ek)})].map(i => i.value)`);
-    p.mesgul = () => p.ev(`${oge(SEC.indir)}.disabled`);
+    p.hal = () => p.ev(HAL); p.halBekle = (h, ms) => p.bekle(`${HAL} === ${J(h)}`, ms);
+    p.mesgul = async () => (await p.hal()) === 'iniyor';
     p.oge = oge;
     // Sayfanın kendi zamanlayıcısıyla bekler: aynı iş parçacığındaki daha kısa eklenti zamanlayıcıları kesin olarak önce çalışır
     p.uyu = (ms) => p.ev(`new Promise(c => setTimeout(c, ${ms}))`);
@@ -106,12 +122,12 @@ export async function ortamKur(ad, { bekleme = 0 } = {}) {
     p.yanit = (url) => p.ev(`new Promise((c, h) => { const t = setTimeout(() => h(new Error('kanca iletisi gelmedi')), 20_000);
       addEventListener('message', function f(e) { if (${KANCA_ILETISI}) { removeEventListener('message', f); clearTimeout(t); setTimeout(c, 0); } }); fetch(${J(url)}); })`);
     p.json = (nesne) => p.yanit('/ham?j=' + encodeURIComponent(J(nesne)));
-    p.indirBasla = async () => { await p.panelAc(); p.ilk = inenler.length; await p.ev(`${oge(SEC.durum)}.textContent = ''`); await p.tikla(SEC.indir); };
-    /** İş bitince (düğme açılıp durum yazılınca) durum metnini, varsa ZIP adını ve içeriğini verir. */
+    p.indirBasla = async () => { await p.panelAc(); if ((await p.hal()) === 'sonuc') await p.tikla(SEC.don); p.ilk = inenler.length; await p.tikla(SEC.indir); await p.bekle(`${HAL} !== 'liste'`); };
+    /** İş bitince sonuç metnini (satırlar \n ile), varsa ZIP adını ve içeriğini verir. */
     p.indirBitir = async (ms = SURE) => {
-      await p.bekle(`!${oge(SEC.indir)}.disabled && ${oge(SEC.durum)}.textContent !== ''`, ms);
-      const durum = await p.metin(SEC.durum); let x;
-      for (let son = Date.now() + (/Tamamland/.test(durum) ? 20_000 : 300); Date.now() < son; await uyu(25)) { x = inenler[p.ilk]; if (x?.durum === 'completed') break; }
+      await p.halBekle('sonuc', ms);
+      const durum = await p.ev(`[...${oge(SEC.durum)}.children].map(x => x.textContent).join('\\n')`); let x;
+      for (let son = Date.now() + (/ZIP olarak kaydedildi/.test(durum) ? 20_000 : 300); Date.now() < son; await uyu(25)) { x = inenler[p.ilk]; if (x?.durum === 'completed') break; }
       if (x && x.durum !== 'completed') throw new Error('ZIP indirmesi tamamlanmadı: ' + x.durum);
       return { durum, zip: x?.ad ?? null, icerik: x ? zipOku(fs.readFileSync(path.join(inen, x.guid))) : [] };
     };
@@ -130,7 +146,8 @@ export async function ortamKur(ad, { bekleme = 0 } = {}) {
   // chrome.storage'a eklentinin kendi sayfasından erişilir (CDP'nin Extensions.*StorageItems komutları tarayıcı oturumunda çalışmıyor)
   const dp = await o.ayarlar(), depo = `chrome.storage[${J(DEPO.alan)}]`;
   o.depoYaz = (v) => dp.ev(`${depo}.set(${J(v)})`); o.depoOku = () => dp.ev(`${depo}.get(null)`); o.depoSil = () => dp.ev(`${depo}.clear()`);
-  if (bekleme !== null) await o.depoYaz({ [DEPO.bekleme]: bekleme }); // testler 400 ms'lik bekleyişle uzamasın
+  o.onayla = (v) => { o.onayli = v; return v ? o.depoYaz({ onay: DEPO.onay }) : dp.ev(`${depo}.remove('onay')`); };
+  if (onay) await o.onayla(true);
   return o;
   } catch (e) { await kapat(); throw e; } // kurulum yarıda kalırsa da Chrome kapanır
 }
