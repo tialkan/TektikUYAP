@@ -42,3 +42,24 @@ test('göstergesiz ağaç: yeni kimlikle yeniden çizilen yinelenmez, başka say
   const T = kur(), ag = (...k) => T.agacEkle({ dosyaId: 'A', sayfa: null, yargiTuru: '1', kayitlar: k.map(([evrakId, ad]) => ({ evrakId, ad, tarih: '' })) });
   ag(['a01', 'Bir'], ['a02', 'Iki']); ag(['z01', 'Bir'], ['z02', 'Iki']); assert.deepEqual(idler(T), ['z01', 'z02']); ag(['y01', 'Uc'], ['y02', 'Dort']); assert.equal(T.evraklar.size, 4);
 });
+const agac = (T, dosyaId, sayfa, toplam, k, ek = {}) => T.agacEkle({ dosyaId, sayfa, toplam, yargiTuru: '1', kayitlar: k.map(e => ({ evrakId: e, ad: 'Ad ' + e, tarih: '' })), ...ek });
+test('sayfalı ağaç: gösterge ağaçtan önce de sonra da değişse her sayfa bulunur', () => {
+  const T = kur(), P = { 1: ['a01', 'a02'], 2: ['b01', 'b02'], 3: ['c01'] }; agac(T, 'A', 1, 3, P[1]);
+  agac(T, 'A', 2, 3, P[1]); agac(T, 'A', 2, 3, P[1]); assert.deepEqual([...T.eksikSayfalar], [2, 3]); agac(T, 'A', 2, 3, P[2]);
+  agac(T, 'A', 2, 3, P[3]); agac(T, 'A', 3, 3, P[3]); agac(T, 'A', 1, 3, P[3]); agac(T, 'A', 1, 3, P[1]);
+  assert.deepEqual(idler(T), ['a01', 'a02', 'b01', 'b02', 'c01']); assert.equal(T.eksikSayfalar.length, 0);
+});
+test('kaybolup geri gelen ağaç yeniden listelenir', () => {
+  const T = kur(); agac(T, 'A', null, null, ['a01']); T.agacYok(); T.yanitEkle([{ evrakId: 'b01', dosyaId: 'B' }], null); assert.deepEqual(idler(T), ['b01']); agac(T, 'A', null, null, ['a01']); assert.deepEqual(idler(T), ['a01']);
+  T.agacYok(); T.yanitEkle(yan(['c01']), ist('C', 1, 9)); agac(T, 'A', null, null, ['a01']); assert.deepEqual(idler(T), ['a01']);
+});
+test('sonradan dolan "Tüm Evraklar", "Son 20" kopyasının yerine geçer', () => {
+  const T = kur(); agac(T, 'A', null, null, ['s01'], { gecici: true }); agac(T, 'A', null, null, ['t01', 't02']); assert.deepEqual(idler(T), ['t01', 't02']);
+});
+test('numarasız ilk istek ve kayan sayfa sınırı eksik sayfa uyarısını gizlemez', () => {
+  const T = kur(); T.yanitEkle(yan(['a01'], 3), ist('A', null, 1)); T.yanitEkle(yan(['b01'], 3), ist('A', 2, 2)); T.yanitEkle(yan(['a01'], 3), ist('A', 1, 3)); assert.deepEqual(idler(T), ['a01', 'b01']); assert.deepEqual([...T.eksikSayfalar], [3]);
+  T.yanitEkle(yan(['x01', 'x02'], 3), ist('A', 1, 4)); assert.deepEqual([...T.eksikSayfalar], [2, 3]);
+});
+test('başka yanıttaki dosya adı, kimliği bilinen dosyaya verilmez', () => {
+  const T = kur(); T.yanitEkle([{ evrakId: 'a01', dosyaId: 'AAA' }], null); T.yanitEkle({ evrakSayisi: 1, dosyaNo: '2026/99', birimAdi: 'X' }, null); assert.equal(T.zipAdi('AAA'), 'UYAP Dosya AAA');
+});

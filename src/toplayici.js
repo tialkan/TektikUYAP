@@ -46,7 +46,7 @@ function tektikToplayici() {
   function dosyaAdiBul(dosyaId) {
     // Evraklarda dosyaId yoksa ve tek bir dosya görüldüyse ad ona aittir
     const k = dosyaId ? dosyaAdlari.get(dosyaId) : dosyaAdlari.size === 1 && [...dosyaAdlari.values()][0];
-    return (k && k.baslik) || dosyaBasligi || (k && adMetni({ ...k.zayif, ...k.kesin })) || dosyaAdi || null;
+    return (k && k.baslik) || dosyaBasligi || (k && adMetni({ ...k.zayif, ...k.kesin })) || (!dosyaId && dosyaAdi) || null; // dosyaAdi hangi dosyanın bilinmez
   }
   const dosyaDegisti = () => { evraklar.clear(); acik = null; dosyaAdi = dosyaBasligi = sonYargiTuru = null; };
 
@@ -151,10 +151,16 @@ function tektikToplayici() {
     } else if (ek === '' && acik.ek !== '') ac(k, k, 'ag', t, ek); // önce klasör isteği gelmişti, bu tam liste
     if (acik.ek !== ek) return; // aynı dosyanın klasör ya da süzgeç isteği, tam liste değildir
     const toplam = Math.min(1000, Number(veri.pageTotal) || acik.toplam);
-    const sayfa = pageNumber || (toplam > 1 ? 't' + t : 1); // sayfa numarası bilinmiyorsa yanıtlar birbirini silmez
+    // Sayfa numarası hiç bilinmiyorsa yanıtlar birbirini silmez; numaralı istek de görüldüyse numarasız olan ilk sayfadır
+    const numarali = pageNumber || [...acik.sayfalar.keys()].some(Number.isInteger);
+    const sayfa = pageNumber || (toplam > 1 && !numarali ? 't' + t : 1);
+    if (numarali) for (const q of [...acik.sayfalar.keys()]) if (!Number.isInteger(q)) acik.sayfalar.delete(q);
     if ((acik.sayfalar.get(sayfa) || { t: 0 }).t > t) return;
     if (toplam !== acik.toplam) { acik.sayfalar.clear(); acik.toplam = toplam; }
     acik.t = Math.max(acik.t, t);
+    // Sayfanın içeriği değiştiyse (yeni evrak) öbür sayfaların sınırı da kaymıştır; yeniden açılmaları istenir
+    const eski = acik.sayfalar.get(sayfa), adlar = (l) => l.map(x => x.ad + '~' + x.tarih).join('|');
+    if (eski && adlar(eski.kayitlar) !== adlar(kayitlar)) acik.sayfalar.clear();
     acik.sayfalar.set(sayfa, { t, kayitlar });
     if (acik.anaGrup === null || anaGrup !== null && kayitlar.some(x => x.grup === anaGrup && x.dosyaId === k)) acik.anaGrup = anaGrup;
     if (/^\d{4}\/\d+/.test(acik.anaGrup || '')) adYaz(k, acik.anaGrup, null, false);
@@ -168,26 +174,27 @@ function tektikToplayici() {
     const kimlik = new Set(eski.map(k => k.evrakId)), ad = new Set(eski.map(k => k.ad + '~' + k.tarih));
     return !yeni.some(k => kimlik.has(k.evrakId)) && yeni.filter(k => ad.has(k.ad + '~' + k.tarih)).length * 2 >= Math.min(eski.length, yeni.length);
   }
-  function agacEkle({ dosyaId, baslik, sayfa, toplam, yargiTuru, kayitlar }) {
+  function agacEkle({ dosyaId, baslik, sayfa, toplam, yargiTuru, kayitlar, gecici = false }) {
     kayitlar = kayitlar.map(k => ({ ...k, evrakId: tirnaksiz(k.evrakId), dosyaId: dosyaId || undefined, yargiTuru: yargiTuru || undefined })).filter(k => kimlikMi(k.evrakId));
     if (!kayitlar.length) return;
     const anahtar = dosyaId || 'baslik:' + (baslik || '');
     const kimlikler = (l) => l.map(k => k.evrakId).join();
     const imza = [anahtar, sayfa, toplam, yargiTuru, kimlikler(kayitlar), kayitlar.map(k => k.ad).join()].join('|');
-    if (acik) acik.gevsek = false;
+    if (acik) acik.gevsek = false; else agacImza = null;
     if (imza !== agacImza) {
+      if (acik && acik.kaynak === 'ag' && (!dosyaId || acik.dosyalar.has(dosyaId))) { agacImza = imza; return; }
+      const ikiz = sayfa && acik && acik.kaynak === 'agac' && acik.anahtar === anahtar && [...acik.sayfalar].find(([q, v]) => q !== sayfa && kimlikler(v.kayitlar) === kimlikler(kayitlar));
+      // Gösterge değişti ama ağaç hâlâ önceki sayfanın: yeni sayfa yüklenene kadar beklenir
+      if (ikiz && !ikiz[1].onceki) return;
       agacImza = imza;
-      if (acik && acik.kaynak === 'ag' && (!dosyaId || acik.dosyalar.has(dosyaId))) return;
       if (!acik || acik.kaynak !== 'agac' || acik.anahtar !== anahtar) ac(anahtar, dosyaId || null, 'agac', 0, '');
       const s = sayfa || 'tek', eski = acik.sayfalar.get(s);
       acik.toplam = (sayfa && toplam) || 1;
-      if (!sayfa && eski && !yenidenCizildi(eski.kayitlar, kayitlar)) kayitlar = [...new Map([...eski.kayitlar, ...kayitlar].map(k => [k.evrakId, k])).values()];
+      if (!sayfa && eski && !(eski.gecici && !gecici) && !yenidenCizildi(eski.kayitlar, kayitlar)) kayitlar = [...new Map([...eski.kayitlar, ...kayitlar].map(k => [k.evrakId, k])).values()];
       // Ağaç göstergeden önce yenilendiyse yeni sayfa bir an eskisinin yerine yazılmıştır: eski sayfa geri konur
-      if (sayfa) for (const [q, v] of [...acik.sayfalar]) if (q !== s && kimlikler(v.kayitlar) === kimlikler(kayitlar)) {
-        if (v.onceki) acik.sayfalar.set(q, { t: 0, kayitlar: v.onceki }); else acik.sayfalar.delete(q);
-      }
+      if (ikiz) acik.sayfalar.set(ikiz[0], { t: 0, kayitlar: ikiz[1].onceki });
       const ayni = eski && kimlikler(eski.kayitlar) === kimlikler(kayitlar);
-      acik.sayfalar.set(s, { t: 0, kayitlar, onceki: eski && (ayni ? eski.onceki : eski.kayitlar) });
+      acik.sayfalar.set(s, { t: 0, kayitlar, gecici, onceki: ayni ? eski.onceki : sayfa && eski && !yenidenCizildi(eski.kayitlar, kayitlar) ? eski.kayitlar : null });
       yenidenKur();
     }
     if (acik.kaynak !== 'agac' || acik.anahtar !== anahtar) return;
@@ -215,7 +222,7 @@ function tektikToplayici() {
   return {
     evraklar, ekle, yanitEkle, agacEkle, dosyaAdiBul,
     zipAdi: (dosyaId) => dosyaAdiBul(dosyaId) || 'UYAP Dosya ' + (dosyaId || ''),
-    agacYok() { if (acik && acik.kaynak === 'agac') acik.gevsek = true; },
+    agacYok() { agacImza = null; if (acik && acik.kaynak === 'agac') acik.gevsek = true; },
     // Henüz görülmemiş liste sayfaları
     get eksikSayfalar() {
       if (!acik) return [];

@@ -45,10 +45,13 @@
     const gosterge = kapsam.querySelector('#dynamic_doc_page li.active, #pageNumberSpan');
     const sayfa = gosterge ? Number((gosterge.textContent.match(/\d+/) || [])[0]) || null : null;
     // Dosya başlığı: "2026/1 - Örnek Asliye Ceza Mahkemesi - Talimat Dosyası" biçimindeki görünür başlık
-    const baslik = [...document.querySelectorAll('.modal-title, h4, .caption')]
+    // Önce evrakların bulunduğu pencerede aranır: arkada başka bir dosyanın başlığı görünüyor olabilir
+    const baslikBul = (k) => [...k.querySelectorAll('.modal-title, h4, .caption')]
       .map(b => ({ b, t: duzelt(b.textContent) }))
       .find(({ b, t }) => t.length < 200 && /^\d{4}\/\d+\s*-/.test(t) && gorunur(b));
+    const baslik = baslikBul(kapsam) || (kapsam === document ? null : baslikBul(document));
     // "Dosyaya Eklenen Son 20 Evrak" klasörü "Tüm Evraklar"ın kopyasıdır; tekrar indirmemek için atlanır
+    const SON = /son\s*\d+\s*evrak/i;
     const klasorde = (el, re) => {
       for (let li = el.closest('li'); li; li = li.parentElement && li.parentElement.closest('li')) {
         const k = li.querySelector(':scope > span.folder, :scope > span');
@@ -60,7 +63,7 @@
     const adi = (el) => duzelt((el.closest('li') || el).getAttribute('data-sid') || el.textContent);
     const kayitlar = [];
     for (const el of dugumler) {
-      if (tumuDolu && klasorde(el, /son\s*\d+\s*evrak/i)) continue;
+      if (tumuDolu && klasorde(el, SON)) continue;
       const parca = adi(el), t = parca.match(/(\d{2}\/\d{2}\/\d{4})$/);
       let ad = t ? parca.slice(0, -t[1].length).trim() : parca.slice(0, 80);
       // Ek, bağlı olduğu evrakın düğümünün içindeki listededir
@@ -69,7 +72,7 @@
       if (ust) ad = `${adi(ust).replace(/\s*\d{2}\/\d{2}\/\d{4}$/, '').slice(0, 80)} - EK - ${ad}`;
       kayitlar.push({ evrakId: el.getAttribute('evrak_id'), ad: ad || 'evrak', tarih: t ? t[1] : '', no: '' });
     }
-    T.agacEkle({ dosyaId: dosyaId || yedekId, baslik: baslik ? baslik.t : null, sayfa, toplam, yargiTuru, kayitlar });
+    T.agacEkle({ dosyaId: dosyaId || yedekId, baslik: baslik ? baslik.t : null, sayfa, toplam, yargiTuru, kayitlar, gecici: dugumler.every(el => klasorde(el, SON)) });
     return true;
   }
   function domTara() {
@@ -346,6 +349,8 @@
       })) };
     });
   }
+  let teyitli = null;
+  const secimImzasi = () => T.sonDosyaId + '|' + secilenler().map(e => e.evrakId).join();
   tik('#tektik-indir', () => {
     // Düğmeye basılana kadar ağaç değişmiş olabilir: son hali alınır, sayı değiştiyse kullanıcı yeniden bakar
     const once = secilenler().length;
@@ -355,9 +360,15 @@
     if (!n) return;
     if (n <= 100) return secilenleriIndir();
     yaz('#tektik-teyit-yazi', `${n} evrakın indirilmesi en az ${enAzSure(n)} sürer. Bu sürede sekmeyi kapatmayın, bu sekmede başka sayfaya geçmeyin ve bilgisayarı uyku moduna almayın. İstediğiniz an durdurabilirsiniz; inen evraklar kaydedilir.`);
+    teyitli = secimImzasi();
     halYap('teyit', '#tektik-baslat');
   });
-  tik('#tektik-baslat', () => { if (secilenler().length) secilenleriIndir(); else halYap('liste', '#tektik-hepsi'); });
+  // Teyit ekranı açıkken liste değiştiyse kullanıcı başka bir seçimi onaylamıştır
+  tik('#tektik-baslat', () => {
+    if (secimImzasi() === teyitli) return void secilenleriIndir();
+    halYap('liste', '#tektik-hepsi');
+    duyur('Liste değişti. Seçiminizi kontrol edip yeniden indirin.');
+  });
   $('#tektik-vazgec').onclick = () => halYap('liste', '#tektik-indir');
   tik('#tektik-devam', () => { const k = kalan; if (k) baslat(async () => k); });
   $('#tektik-don').onclick = () => { halYap('liste', evraklar.size ? '#tektik-hepsi' : '#tektik-tara'); };

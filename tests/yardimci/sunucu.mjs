@@ -13,6 +13,7 @@ const SAYFA = {
   '/kopya': `${BAS}<h4>2026/14 - Test - D</h4><ul><li><span class=folder>Dosyaya Eklenen Son 20 Evrak</span><ul><li><span class=file evrak_id="kopya1">K</span></li></ul></li>
     <li><span class=folder>Tüm Evraklar</span><ul><li><span class=file evrak_id="asil1">Son 2 evrakın sunulması</span></li></ul></li></ul>${betik('DS', '1')}`,
   '/agacsayfa': `${BAS}<h4>2026/15 - Test - D</h4><ul id=dynamic_doc_page><li>1</li><li class=active>1</li></ul><div id=browser><ul><li><span class=folder>Tüm Evraklar</span><ul id=ag><li data-sid="Bir 01/02/2026"><span class=file evrak_id="s1a">x</span></li></ul></li></ul></div><script>var pageTotal = 2; var dosyaId='"AGS"'</script>`,
+  '/ikidosya': agac('IKI', 17, ['m01']).replace('<h4>', '<h4>2026/16 - Arka Mahkeme - Dosya</h4><div id=dosya_goruntule_modal><h4>') + '</div>',
   '/modal': `${BAS}<input id=dis><script>const m=document.querySelector('#dis'); for (const t of ['focus','focusin']) document.addEventListener(t, e => { if (e.target !== m && e.target !== document) m.focus(); }, true)</script>`,
   '/erken': `${BAS}<head><script>var x=new XMLHttpRequest();x.open('GET','/liste?d=E');x.send();</script></head><p>erken</p>`,
   '/oznitelik': `${BAS}<input type=hidden id="evrakId" class="gizli"><input type=hidden id="evrakId2" name="evrakId" value="55">

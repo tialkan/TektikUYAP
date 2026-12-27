@@ -49,4 +49,7 @@ test('sonradan değişen ve sonra gizlenen başlık ZIP adında kalır', async (
   await p.ev(`document.querySelector('h4').style.display = 'none'`); await p.uyu(1700); // stil değişimini yalnız 1,5 sn'lik tarama görür
   assert.equal((await p.indir()).zip, beklenen); await p.kapat();
 });
+test('ZIP adı arkadaki dosyanın değil, açık penceredeki dosyanın başlığıdır', async () => {
+  const p = await o.portal('/ikidosya'); await p.sayacBekle(1); assert.match((await p.indir()).zip, /^2026_17/); await p.kapat();
+});
 test('yakalanmamış hata yok', () => assert.deepEqual(o.istisnalar, []));
