@@ -8,6 +8,7 @@ const TEKTIK_STIL = `
 #w{font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2433;text-align:left}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;min-height:32px;border-radius:6px;border:1px solid #757d90;background:#fff;padding:4px 10px}
+#tektik-panel:focus,#tektik-durum:focus{outline:none}
 :focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}
 h2,p,ul{margin:0}
 h2{flex:1;font-size:15px}

@@ -23,6 +23,10 @@ test('klavye ve odak: Escape kapatır, sayfanın penceresi arama kutusundan oda�
   await p.cdp('Input.insertText', { text: 'tur 24' }); assert.equal((await p.ev(`[...${KOK}.querySelectorAll('#tektik-liste li:not([hidden])')].length`)), 1);
   await p.tus('Escape'); assert.equal(await p.ev(`${p.oge(SEC.panel)}.hidden`), true); assert.equal(await p.ev(`${KOK}.activeElement?.id`), 'tektik-fab'); await p.kapat();
 });
+test('panel açılınca odak panele girer; odaktaki düğme gizlenirse panelde kalır', async () => {
+  await o.onayla(true); const p = await o.portal('/bos'), odak = () => p.ev(`${KOK}.activeElement?.id`); await p.panelAc(); assert.equal(await odak(), 'tektik-panel');
+  await p.ev(`${p.oge('#tektik-tara')}.focus()`); await p.json([{ evrakId: 'o01' }]); assert.equal(await odak(), 'tektik-panel'); await p.kapat();
+});
 test('dar ekranda panel taşmaz', async () => {
   const p = await o.portal('/agac'); await p.cdp('Emulation.setDeviceMetricsOverride', { width: 320, height: 480, deviceScaleFactor: 1, mobile: false }); await p.panelAc(); await p.sayacBekle(3);
   const r = await p.ev(`(() => { const r = ${p.oge(SEC.panel)}.getBoundingClientRect(); return [r.left, r.top, r.right, innerWidth] })()`); assert.ok(r[0] >= 0 && r[1] >= 0 && r[2] <= r[3], r.join()); await p.kapat();

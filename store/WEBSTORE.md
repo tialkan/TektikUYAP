@@ -39,7 +39,7 @@ Kaynak kod (MIT): https://github.com/tialkan/TektikUYAP
 Kullanıcının UYAP portalında açtığı dosyadan seçtiği evrakları tek bir ZIP dosyası olarak bilgisayarına indirmek.
 
 **İzin gerekçeleri:**
-- `storage`: Kullanıcının Ayarlar sayfasında belirlediği indirme adresi şablonlarını ve istekler arası bekleme süresini, bilgilendirme onayını ve düğmenin ekrandaki yerini saklamak için. Ayarlar yalnızca cihazda tutulur, eşitlenmez. Evrak veya dosya içeriği saklanmaz.
+- `storage`: Kullanıcının Ayarlar sayfasında belirlediği indirme adresi şablonlarını ve istekler arası bekleme süresini, bilgilendirme onayını ve düğmenin ekrandaki yerini saklamak için. Ayarlar cihazda tutulur; 1.0 sürümünün eşitlenen ayarları yalnızca taşımak ve sıfırlamak için okunur veya silinir. Evrak veya dosya içeriği saklanmaz.
 - İçerik betikleri (`avukat`, `avukatbeta`, `bilirkisi` ve `vatandas.uyap.gov.tr`): Düğmeyi UYAP sayfasında göstermek, sayfadaki ve sayfanın aldığı yanıtlardaki evrak listesini okumak ve seçilen evrakları kullanıcının oturumuyla indirmek için. Eklenti başka sitelerde çalışmaz.
 - Uzaktan kod (Remote code): **Hayır.** Tüm JavaScript paketin içindedir; dışarıdan kod yüklenmez.
 
@@ -49,7 +49,7 @@ Google, yalnızca cihazda işlenen verinin de beyan edilmesini ister. Bu yüzden
 | Tür | İşaret | Gerekçe |
 |---|---|---|
 | Website content (web sitesi içeriği) | **Evet** | Sayfa metni, evrak listesi ve evrak içerikleri okunur. |
-| User activity (kullanıcı etkinliği) | **Evet** (temkinli) | Form bu türe ağ izlemeyi örnek veriyor; `hook.js` sayfanın fetch/XHR yanıtlarını okur. Tıklama veya tuş kaydı yapılmaz. |
+| User activity (kullanıcı etkinliği) | **Evet** (temkinli) | Form bu türe ağ izlemeyi örnek veriyor; `hook.js` sayfanın fetch/XHR yanıtlarını ve evrak listesi isteğinin dosya kimliği, sayfa numarası ve alan adlarını okur. Tıklama veya tuş kaydı yapılmaz. |
 | Personally identifiable information, Health, Financial, Personal communications | **Açık karar** (öneri: Hayır, düşük güven) | Evraklar bunları içerebilir, ancak eklenti bunları ayrı veri türü olarak aramaz veya ayıklamaz. Bu durum gizlilik metninde ve inceleme notunda açıkça yazılıdır. İncelemeci aksini isterse işaretlenir. |
 | Authentication information | Hayır | Parola, PIN veya çerez değeri okunmaz. |
 | Location, Web history | Hayır | Okunmaz. |

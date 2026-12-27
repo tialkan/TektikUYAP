@@ -45,13 +45,14 @@ const TektikMotor = (() => {
   }
 
   // Evrak yerine dönen metni sınıflar. metin: sayfanın görünen metni. Tanınmayan metin → null.
-  // 'engel' ve 'oturum' çalışmayı hemen durdurur; 'kalici' yalnız o evrakı başarısız sayar.
+  // 'engel' ve 'oturum' çalışmayı hemen durdurur; 'kalici' ve 'yetki' yalnız o evrakı başarısız sayar.
   function siniflandir(metin) {
     const t = metin.toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
     const kisa = t.length < 600; // genel sözcükler uzun gerçek bir belgede de geçebilir
-    if (/insan kullanımına uygun olmayan|erişiminiz geçici olarak durdurul/.test(t) || (kisa && /captcha|güvenlik kodu|robot olmadığınız/.test(t))) return 'engel';
+    if (/insan kullanımına uygun olmayan|erişiminiz geçici olarak durdurul/.test(t) || (kisa && /captcha|prtl_gnl_100063|güvenlik (kodu|doğrulaması)|robot olmadığınız/.test(t))) return 'engel';
     if (kisa && /nosession|zaman aşımı|oturum(unuz)? (süresi|sona|kapan)/.test(t)) return 'oturum';
-    if (kisa && /yüklenmemiş|bulunamadı|yetkiniz|vekil kaydınız|hata mesajı/.test(t)) return 'kalici';
+    if (kisa && /yetkiniz|vekil kaydınız/.test(t)) return 'yetki';
+    if (kisa && /yüklenmemiş|bulunamadı|hata mesajı/.test(t)) return 'kalici';
     return null;
   }
 
@@ -134,7 +135,7 @@ const TektikMotor = (() => {
       } catch (e) {
         if (e.tur === 'iptal') { s.durdu = 'iptal'; break; } // bu evrak "denenmedi" sayılır
         s.hatali.push({ is, neden: e.message, ozet: e.ozet });
-        if (is.grup && e.tur === 'kalici') { if (ret.get(is.grup) !== -1) ret.set(is.grup, (ret.get(is.grup) || 0) + 1); continue; }
+        if (is.grup && e.tur === 'yetki') { if (ret.get(is.grup) !== -1) ret.set(is.grup, (ret.get(is.grup) || 0) + 1); continue; }
         ardisik++;
         if (['engel', 'oturum', 'mesgul', 'baglanti'].includes(e.tur)) s.durdu = e.tur;
         else if (ardisik >= 3) s.durdu = 'ardisik';

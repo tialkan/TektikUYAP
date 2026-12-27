@@ -47,7 +47,7 @@ const TektikYanit = (() => {
     }
     const tur = TektikMotor.siniflandir(gorunen);
     const ozet = gorunen.replace(/\s+/g, ' ').trim().slice(0, 200);
-    if (tur) return { tur, ozet, ileti: { engel: 'UYAP erişimi sınırladı', oturum: 'UYAP oturumu kapanmış', kalici: 'UYAP bu evrakı vermedi (evrak yok ya da yetki yok)' }[tur] };
+    if (tur) return { tur, ozet, ileti: { engel: 'UYAP erişimi sınırladı', oturum: 'UYAP oturumu kapanmış', kalici: 'UYAP bu evrakı vermedi (evrak bulunamadı ya da yüklenmemiş)', yetki: 'UYAP bu evrakı vermedi (yetkiniz yok)' }[tur] };
     if (html) return ozet ? { tur: 'kontrol', ozet, ileti: 'evrak yerine UYAP sayfası olabilir, metin olarak kaydedildi' } : { tur: 'oturum', ileti: 'evrak yerine boş portal sayfası döndü' };
     if (/^\s*[{[]/.test(metin)) try { JSON.parse(metin); return { tur: 'kalici', ozet, ileti: 'evrak yerine hata iletisi döndü' }; } catch (_) {} // RTF de { ile başlar
     return null;

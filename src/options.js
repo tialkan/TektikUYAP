@@ -45,7 +45,8 @@ function onayYaz(onay) {
 async function onayGeri() {
   await chrome.storage.local.remove('onay');
   onayYaz(null);
-  el('onayDurum').textContent = 'Onayınız geri alındı. Eklenti UYAP sayfalarını artık okumuyor.';
+  el('onayDurum').textContent = 'Onayınız geri alındı. Eklentinin okumayı bıraktığından emin olmak için açık UYAP sekmelerini yenileyin.';
+  el('onayDurum').focus();
 }
 const calistir = (is) => () => is().catch(e => durum('Hata: ' + e.message));
 el('kaydet').onclick = calistir(kaydet);

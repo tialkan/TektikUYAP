@@ -9,7 +9,7 @@ function tektikToplayici() {
   // Sayfalarıyla bilinen liste. Yoksa (null) kayıtlar tek tek, kimliğe göre birikir.
   let acik = null; // {anahtar, dosyaId, kaynak: 'ag'|'agac', ek, t, toplam, sayfalar: Map(sayfa -> {t, kayitlar, onceki}), dosyalar: Set, gevsek}
 
-  const ID_KEYS = ['evrakId', 'evrakID', 'evrak_id', 'evrakid'];
+  const ID_KEYS = ['evrakId', 'evrakID', 'evrak_id', 'evrakid', 'ggEvrakId'];
   const DOSYA_KEYS = ['dosyaId', 'dosyaID', 'dosya_id', 'dosyaid'];
   // aciklama en sonda: taraf adı içerebilir
   const AD_KEYS = ['evrakTuru', 'evrakTuruAciklama', 'tur', 'ekTuru', 'turu', 'evrakAdi', 'name', 'isim', 'text', 'aciklama'];
@@ -21,6 +21,7 @@ function tektikToplayici() {
   const pick = (o, keys, uygun = duzMu) => { for (const k of keys) if (uygun(o[k])) return o[k]; };
   const adAl = (o) => pick(o, AD_KEYS, v => typeof v === 'string' && /\p{L}/u.test(v)); // sayısal tür kodu ad değildir
   const tirnaksiz = (v) => String(v).trim().replace(/^["']+|["']+$/g, '');
+  const kimlikAl = (v) => { v = tirnaksiz(v); if (v.includes('%')) try { return decodeURIComponent(v); } catch (_) {} return v; };
   const kimlikMi = (v) => v.length <= 512 && /^[\w\-=+/@.]{3,}$/.test(v);
   const adMetni = ({ no, birim }) => [birim, no].filter(Boolean).join(' ');
   function tarihAl(o) {
@@ -51,13 +52,14 @@ function tektikToplayici() {
 
   // Kaynağı belirsiz tek kayıt
   function ekle(evrakId, dosyaId, ad, tarih, yargiTuru, no) {
-    evrakId = tirnaksiz(evrakId);
+    evrakId = kimlikAl(evrakId);
     if (!kimlikMi(evrakId)) return;
     if (dosyaId) dosyaId = tirnaksiz(dosyaId);
     if (acik) {
       // Sayfalı liste varken aynı dosyadan gelen kayıt yinelemedir (kimlikler her yanıtta yeniden şifrelenir)
       if (!dosyaId || acik.dosyalar.has(dosyaId)) return;
-      if (acik.kaynak === 'agac' && !acik.gevsek) return; // ekrandaki ağaç, arka plandaki yanıttan üstündür
+      // Ekrandaki ağaç ve portalın kendi liste yanıtı, evrak anan başka yanıtlardan (bildirim vb.) üstündür
+      if (!acik.gevsek) return;
       dosyaDegisti();
     } else if (dosyaId && sonDosyaId && dosyaId !== sonDosyaId) dosyaDegisti(); // başka bir dosya açıldı
     if (dosyaId) sonDosyaId = dosyaId;
@@ -98,10 +100,10 @@ function tektikToplayici() {
     const d = pick(s, DOSYA_KEYS) ? tirnaksiz(pick(s, DOSYA_KEYS)) : dosyaId;
     const id = pick(s, ID_KEYS);
     let kayit = ust;
-    if (id != null && kimlikMi(tirnaksiz(id))) {
+    if (id != null && kimlikMi(kimlikAl(id))) {
       const ad = adAl(s) || 'evrak';
       kayit = {
-        evrakId: tirnaksiz(id), dosyaId: d, yargiTuru: s.yargiTuru ? String(s.yargiTuru) : (ust && ust.yargiTuru),
+        evrakId: kimlikAl(id), dosyaId: d, yargiTuru: s.yargiTuru ? String(s.yargiTuru) : (ust && ust.yargiTuru),
         ad: ust ? `${ust.ad} - EK${duzMu(s.sira) ? ' ' + s.sira : ''} - ${ad}` : ad,
         tarih: tarihAl(s) || (ust ? ust.tarih : ''), no: pick(s, ['birimEvrakNo']) || (ust ? ust.no : '')
       };
@@ -118,12 +120,12 @@ function tektikToplayici() {
       if (k.dosyaId) acik.dosyalar.add(k.dosyaId);
       if (k.yargiTuru) sonYargiTuru = k.yargiTuru;
       // Bağlı dosyanın evrakı kendi dosyaId'siyle indirilir ama açık dosyayı değiştirmez
-      evraklar.set(k.evrakId, { ...k, bagli: !!(k.dosyaId && acik.dosyaId && k.dosyaId !== acik.dosyaId) });
+      evraklar.set(k.evrakId, { ...k, bagli: !!k.grup && k.grup !== acik.anaGrup });
     }
   }
   const ac = (anahtar, dosyaId, kaynak, t, ek) => {
     dosyaDegisti();
-    acik = { anahtar, dosyaId, kaynak, ek, t, toplam: 1, sayfalar: new Map(), dosyalar: new Set(), gevsek: false };
+    acik = { anahtar, dosyaId, kaynak, ek, t, toplam: 1, anaGrup: null, sayfalar: new Map(), dosyalar: new Set(), gevsek: false };
     sonDosyaId = dosyaId;
   };
 
@@ -131,13 +133,22 @@ function tektikToplayici() {
   // yeniden şifrelendiği için kayıtlar kimlikle birleştirilmez; aynı sayfa yeniden gelirse eskisinin yerine geçer.
   function listeEkle({ dosyaId, pageNumber, ek, t }, veri) {
     const k = tirnaksiz(dosyaId), kayitlar = [];
-    satirAc(veri.tumEvraklar, k, null, kayitlar);
+    // Bağlı dosyalar ayrı anahtarda gelir: {"2026/1(…)": [...], "2026/2(…)": [...]}. dosyaId'ler her yanıtta yeniden
+    // şifrelenebildiği için bağlı dosya kimlikten değil anahtardan anlaşılır.
+    let anaGrup = null;
+    for (const [grup, satirlar] of Array.isArray(veri.tumEvraklar) ? [['', veri.tumEvraklar]] : Object.entries(veri.tumEvraklar || {})) {
+      const g = [];
+      satirAc(satirlar, k, null, g);
+      if (!g.length) continue;
+      if (anaGrup === null || (g[0].dosyaId === k && !kayitlar.some(x => x.grup === anaGrup && x.dosyaId === k))) anaGrup = grup;
+      kayitlar.push(...g.map(x => ({ ...x, grup })));
+    }
     if (!kayitlar.length) satirAc(veri.son20Evrak, k, null, kayitlar); // öbür durumda aynı evrakların kopyasıdır
     if (!acik || acik.kaynak !== 'ag' || acik.anahtar !== k) {
       if (acik && acik.kaynak === 'ag' && t < acik.t) return; // önce açılan dosyanın geç gelen yanıtı
       if (!kayitlar.length && evraklar.size && sonDosyaId === k) return; // boş yanıt dolu listeyi silmez
       ac(k, k, 'ag', t, ek);
-    }
+    } else if (ek === '' && acik.ek !== '') ac(k, k, 'ag', t, ek); // önce klasör isteği gelmişti, bu tam liste
     if (acik.ek !== ek) return; // aynı dosyanın klasör ya da süzgeç isteği, tam liste değildir
     const toplam = Math.min(1000, Number(veri.pageTotal) || acik.toplam);
     const sayfa = pageNumber || (toplam > 1 ? 't' + t : 1); // sayfa numarası bilinmiyorsa yanıtlar birbirini silmez
@@ -145,11 +156,18 @@ function tektikToplayici() {
     if (toplam !== acik.toplam) { acik.sayfalar.clear(); acik.toplam = toplam; }
     acik.t = Math.max(acik.t, t);
     acik.sayfalar.set(sayfa, { t, kayitlar });
+    if (acik.anaGrup === null || anaGrup !== null && kayitlar.some(x => x.grup === anaGrup && x.dosyaId === k)) acik.anaGrup = anaGrup;
+    if (/^\d{4}\/\d+/.test(acik.anaGrup || '')) adYaz(k, acik.anaGrup, null, false);
     yenidenKur();
   }
 
   // Ekrandaki evrak ağacı. sayfa: ekranda sayfa göstergesi varsa numarası, yoksa null (o zaman kayıtlar birikir).
   let agacImza = null;
+  // Aynı evraklar yeni kimliklerle mi geldi? Ortak kimlik yok ama adların en az yarısı aynıysa evet.
+  function yenidenCizildi(eski, yeni) {
+    const kimlik = new Set(eski.map(k => k.evrakId)), ad = new Set(eski.map(k => k.ad + '~' + k.tarih));
+    return !yeni.some(k => kimlik.has(k.evrakId)) && yeni.filter(k => ad.has(k.ad + '~' + k.tarih)).length * 2 >= Math.min(eski.length, yeni.length);
+  }
   function agacEkle({ dosyaId, baslik, sayfa, toplam, yargiTuru, kayitlar }) {
     kayitlar = kayitlar.map(k => ({ ...k, evrakId: tirnaksiz(k.evrakId), dosyaId: dosyaId || undefined, yargiTuru: yargiTuru || undefined })).filter(k => kimlikMi(k.evrakId));
     if (!kayitlar.length) return;
@@ -163,7 +181,7 @@ function tektikToplayici() {
       if (!acik || acik.kaynak !== 'agac' || acik.anahtar !== anahtar) ac(anahtar, dosyaId || null, 'agac', 0, '');
       const s = sayfa || 'tek', eski = acik.sayfalar.get(s);
       acik.toplam = (sayfa && toplam) || 1;
-      if (!sayfa && eski) kayitlar = [...new Map([...eski.kayitlar, ...kayitlar].map(k => [k.evrakId, k])).values()];
+      if (!sayfa && eski && !yenidenCizildi(eski.kayitlar, kayitlar)) kayitlar = [...new Map([...eski.kayitlar, ...kayitlar].map(k => [k.evrakId, k])).values()];
       // Ağaç göstergeden önce yenilendiyse yeni sayfa bir an eskisinin yerine yazılmıştır: eski sayfa geri konur
       if (sayfa) for (const [q, v] of [...acik.sayfalar]) if (q !== s && kimlikler(v.kayitlar) === kimlikler(kayitlar)) {
         if (v.onceki) acik.sayfalar.set(q, { t: 0, kayitlar: v.onceki }); else acik.sayfalar.delete(q);
@@ -179,7 +197,15 @@ function tektikToplayici() {
 
   function yanitEkle(veri, istek) {
     if (!veri || typeof veri !== 'object') return;
-    if (istek && duzMu(istek.dosyaId) && ('tumEvraklar' in veri || 'son20Evrak' in veri)) return listeEkle(istek, veri);
+    if ('tumEvraklar' in veri || 'son20Evrak' in veri) {
+      const i = { ek: '', pageNumber: null, t: acik ? acik.t + 0.001 : 0, ...istek };
+      if (!duzMu(i.dosyaId)) { // isteğin gövdesi okunamadıysa dosya, ilk satırdan anlaşılır
+        const k = [];
+        satirAc(veri.tumEvraklar, null, null, k); satirAc(veri.son20Evrak, null, null, k);
+        i.dosyaId = (k.find(x => x.dosyaId) || {}).dosyaId;
+      }
+      if (duzMu(i.dosyaId)) return listeEkle(i, veri);
+    }
     const yanit = { dosyalar: new Set(), adsiz: null };
     gez(veri, null, yanit);
     if (!yanit.adsiz) return;

@@ -31,11 +31,14 @@
     const dugumler = [...kapsam.querySelectorAll('[evrak_id]:not(.ek_yukle)')]; // .ek_yukle: "ek yükle" düğmesi, evrak değil
     if (!dugumler.length) { T.agacYok(); return false; }
     let dosyaId = null, yedekId = null, yargiTuru = null, toplam = null;
-    for (const sc of document.scripts) {
+    // Birden çok pencerenin betiği varsa evrakların bulunduğu penceredeki geçerlidir (son okunan)
+    const betikler = [...document.scripts].sort((a, b) => (kapsam !== document) * (kapsam.contains(a) - kapsam.contains(b)));
+    for (const sc of betikler) {
       if (sc.src) continue;
       const s = sc.textContent;
       let m = s.match(RE_DL);
       if (m) { dosyaId = m[1]; yargiTuru = m[2]; }
+      else if ((m = s.match(/downloadDoc\([^;{}]*,\s*['"](\d)['"]\s*\)/))) yargiTuru = m[1];
       if ((m = s.match(/\bvar\s+dosyaId\s*=\s*['"]+([^'"]{3,})['"]/))) yedekId = m[1];
       if ((m = s.match(/\bvar\s+pageTotal\s*=\s*['"]?(\d{1,4})\b/))) toplam = Number(m[1]);
     }
@@ -60,8 +63,9 @@
       if (tumuDolu && klasorde(el, /son\s*\d+\s*evrak/i)) continue;
       const parca = adi(el), t = parca.match(/(\d{2}\/\d{2}\/\d{4})$/);
       let ad = t ? parca.slice(0, -t[1].length).trim() : parca.slice(0, 80);
-      const ana = el.getAttribute('ana_evrak_id');
-      const ust = ana && ana !== el.getAttribute('evrak_id') && dugumler.find(d => d.getAttribute('evrak_id') === ana);
+      // Ek, bağlı olduğu evrakın düğümünün içindeki listededir
+      const li = el.closest('li'), ustLi = li && li.parentElement && li.parentElement.closest('li');
+      const ust = ustLi && ustLi.querySelector(':scope > [evrak_id]:not(.ek_yukle)');
       if (ust) ad = `${adi(ust).replace(/\s*\d{2}\/\d{2}\/\d{4}$/, '').slice(0, 80)} - EK - ${ad}`;
       kayitlar.push({ evrakId: el.getAttribute('evrak_id'), ad: ad || 'evrak', tarih: t ? t[1] : '', no: '' });
     }
@@ -88,12 +92,12 @@
   stil.replaceSync(TEKTIK_STIL);
   golge.adoptedStyleSheets = [stil];
   golge.innerHTML = `<div id="w" lang="tr" dir="ltr">
-    <section id="tektik-panel" aria-label="TektikUYAP" hidden>
+    <section id="tektik-panel" aria-label="TektikUYAP" tabindex="-1" hidden>
       <div class="bas"><h2>TektikUYAP</h2><button id="tektik-yan" type="button">Sola al</button><button id="tektik-kapat" type="button" aria-label="Paneli kapat">✕</button></div>
       <div id="tektik-onay" class="bolum">
         <p><b>TektikUYAP'ı kullanmadan önce</b></p>
-        <p>Eklenti, evrak listesini bulmak için açtığınız UYAP sayfalarının içeriğini ve bu sayfaların aldığı yanıtları okur. Bunlar kişisel veri içerebilir.</p>
-        <p>• Seçtiğiniz evraklar kendi oturumunuzla UYAP'tan bilgisayarınıza iner.</p>
+        <p>Eklenti, evrak listesini bulmak için açtığınız UYAP sayfalarının içeriğini ve bu sayfaların aldığı yanıtları, ayrıca evrak listesi isteğindeki dosya kimliği ile sayfa numarasını okur. Bunlar kişisel veri içerebilir.</p>
+        <p>• Listedeki evrakların tümü seçili gelir; istemediklerinizin işaretini kaldırın. Seçilenler kendi oturumunuzla UYAP'tan iner. İndirme yarıda kalırsa inenler yine ZIP olarak kaydedilir.</p>
         <p>• İşlem tarayıcınızda yapılır, geliştiriciye veri gönderilmez.</p>
         <p>• İnen ZIP şifreli değildir. Ortak bilgisayarda kullanmayın.</p>
         <p>• UYAP, otomatik veya yoğun işlemler nedeniyle erişiminizi kısıtlayabilir.</p>
@@ -118,7 +122,7 @@
       </div>
       <div id="tektik-teyit" class="bolum">
         <p id="tektik-teyit-yazi"></p>
-        <div class="eylem"><button id="tektik-baslat" class="ana" type="button">İndirmeyi başlat</button><button id="tektik-vazgec" type="button">Vazgeç</button></div>
+        <div class="eylem"><button id="tektik-baslat" class="ana" type="button" aria-describedby="tektik-teyit-yazi">İndirmeyi başlat</button><button id="tektik-vazgec" type="button">Vazgeç</button></div>
       </div>
       <div id="tektik-iniyor" class="bolum">
         <p id="tektik-ilerleme"></p>
@@ -150,7 +154,7 @@
   const secilenler = () => [...evraklar.values()].filter(e => !isaretsiz.has(e.evrakId));
   function isaretleriDenetle() {
     if (T.sonDosyaId !== isaretDosyasi) { isaretDosyasi = T.sonDosyaId; isaretsiz.clear(); $('#tektik-sifirlandi').hidden = true; }
-    if ([...isaretsiz].some(id => !evraklar.has(id))) { isaretsiz.clear(); $('#tektik-sifirlandi').hidden = false; }
+    if ([...isaretsiz].some(id => !evraklar.has(id))) { isaretsiz.clear(); $('#tektik-sifirlandi').hidden = false; duyur($('#tektik-sifirlandi').textContent); }
   }
   const etiket = (e) => `${e.ad}${e.tarih ? ' — ' + e.tarih : ''}${e.bagli ? ' (bağlı dosya)' : ''}`;
   const gorunenKutular = () => [...$('#tektik-liste').querySelectorAll('li:not([hidden]) input')];
@@ -174,6 +178,12 @@
     secimYaz();
   }
   function guncelle() {
+    const odakta = golge.activeElement;
+    ciz();
+    // Odaktaki denetim gizlendiyse klavye kullanıcısı sayfanın başına düşmesin
+    if (odakta && !$('#tektik-panel').hidden && !gorunur(odakta)) (golge.activeElement && gorunur(golge.activeElement) ? golge.activeElement : $('#tektik-panel')).focus();
+  }
+  function ciz() {
     isaretleriDenetle();
     const n = evraklar.size, onayli = TektikTampon.onayli;
     yaz('#tektik-sayi', onayli ? String(n) : 'TektikUYAP');
@@ -225,7 +235,7 @@
     $('#tektik-panel').hidden = !ac;
     if (ac) domTara();
     guncelle();
-    if (!ac) $('#tektik-fab').focus();
+    $(ac ? '#tektik-panel' : '#tektik-fab').focus();
   }
   // Paneldeki düğmelere sayfanın kendi betiği basamaz; onay ve indirme gerçek bir tıklama ister
   const tik = (s, f) => { $(s).onclick = (e) => { if (e.isTrusted && $(s).getAttribute('aria-disabled') !== 'true') f(); }; };
@@ -234,7 +244,8 @@
   $('#tektik-kapat').onclick = () => panelAc(false);
   $('#tektik-sonra').onclick = () => panelAc(false);
   $('#tektik-tara').onclick = () => { domTara(); duyur(evraklar.size ? `${evraklar.size} evrak bulundu.` : 'Bu sayfada evrak bulunamadı.'); };
-  $('#tektik-ara').oninput = suz;
+  let araSure;
+  $('#tektik-ara').oninput = () => { suz(); clearTimeout(araSure); araSure = setTimeout(() => duyur(`${gorunenKutular().length} evrak bulundu.`), 500); };
   $('#tektik-liste').onchange = (e) => { if (e.target.checked) isaretsiz.delete(e.target.value); else isaretsiz.add(e.target.value); $('#tektik-sifirlandi').hidden = true; secimYaz(); };
   $('#tektik-hepsi').onchange = (e) => {
     for (const i of gorunenKutular()) { i.checked = e.target.checked; if (i.checked) isaretsiz.delete(i.value); else isaretsiz.add(i.value); }
@@ -329,7 +340,7 @@
       const hata = tektikSablonHatasi(tpl);
       if (hata) return void sonucGoster(['İndirme başlamadı.', `Ayarlardaki indirme adresi uygun değil: ${hata}. Ayarlar sayfasından düzeltin.`], false, true);
       return { baslik, bolum: 1, delayMs, listeEksik, isler: secilen.map((e, i) => ({
-        e, grup: e.bagli ? e.dosyaId : undefined, url: adres(tpl, e, dosyaId, e.yargiTuru || yargiTuru),
+        e, grup: e.bagli ? e.grup : undefined, url: adres(tpl, e, dosyaId, e.yargiTuru || yargiTuru),
         // Sıra numarası her adı benzersiz yapar ve sonraki denemelerde değişmez
         ad: `${String(i + 1).padStart(3, '0')} - ${temiz(e.ad)}${e.tarih ? ' - ' + temiz(e.tarih) : ''}`
       })) };
