@@ -1,49 +1,59 @@
 {
   "manifest_version": 3,
   "name": "TektikUYAP",
-  "version": "1.0.3",
-  "description": "Avukat, Bilirkişi ve Vatandaş UYAP portallarında seçili dosyanın tüm evraklarını tek tıkla ZIP olarak indirir.",
+  "version": "1.1.0",
+  "description": "UYAP'ta açtığınız dosyanın seçtiğiniz evraklarını tek ZIP olarak indirin. Açık kaynak. Resmî UYAP uygulaması değildir.",
   "permissions": [
     "storage"
-  ],
-  "host_permissions": [
-    "https://*.uyap.gov.tr/*"
   ],
   "content_scripts": [
     {
       "matches": [
-        "https://*.uyap.gov.tr/*"
+        "https://avukat.uyap.gov.tr/*",
+        "https://avukatbeta.uyap.gov.tr/*",
+        "https://bilirkisi.uyap.gov.tr/*",
+        "https://vatandas.uyap.gov.tr/*"
       ],
       "js": [
-        "src/hook-loader.js"
+        "src/hook.js"
       ],
+      "world": "MAIN",
       "run_at": "document_start",
-      "all_frames": true
+      "all_frames": true,
+      "match_origin_as_fallback": true
     },
     {
       "matches": [
-        "https://*.uyap.gov.tr/*"
+        "https://avukat.uyap.gov.tr/*",
+        "https://avukatbeta.uyap.gov.tr/*",
+        "https://bilirkisi.uyap.gov.tr/*",
+        "https://vatandas.uyap.gov.tr/*"
+      ],
+      "js": [
+        "src/tampon.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    },
+    {
+      "matches": [
+        "https://avukat.uyap.gov.tr/*",
+        "https://avukatbeta.uyap.gov.tr/*",
+        "https://bilirkisi.uyap.gov.tr/*",
+        "https://vatandas.uyap.gov.tr/*"
       ],
       "js": [
         "src/defaults.js",
+        "src/ayar.js",
         "src/zip.js",
+        "src/motor.js",
+        "src/toplayici.js",
+        "src/yanit.js",
+        "src/stil.js",
         "src/content.js"
       ],
-      "css": [
-        "src/content.css"
-      ],
-      "run_at": "document_idle",
-      "all_frames": false
-    }
-  ],
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "src/hook.js"
-      ],
-      "matches": [
-        "https://*.uyap.gov.tr/*"
-      ]
+      "run_at": "document_idle"
     }
   ],
   "action": {
@@ -56,5 +66,6 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  }
+  },
+  "minimum_chrome_version": "111"
 }

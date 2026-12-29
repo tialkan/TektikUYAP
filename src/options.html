@@ -1,12 +1,20 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>TektikUYAP Ayarları</title><style>
-body{font:14px system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#1d2433}label{display:block;margin:14px 0 4px;font-weight:600}input{width:100%;padding:6px;box-sizing:border-box;font-family:monospace}button{margin-top:16px;padding:8px 14px;background:#8b1e2d;color:#fff;border:0;border-radius:6px;cursor:pointer}small{color:#5b6475}
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TektikUYAP Ayarları</title><style>
+:root{color-scheme:light}body{font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#1d2433;background:#fff}label{display:block;margin:14px 0 4px;font-weight:600}input{width:100%;padding:8px;box-sizing:border-box;font:inherit;border:1px solid #757d90;border-radius:6px;background:#fff;color:inherit}input[type=text]{font-family:ui-monospace,monospace;font-size:13px}input[type=number]{max-width:160px}input[aria-invalid=true]{border:2px solid #b3261e}button{margin:16px 8px 0 0;min-height:36px;padding:8px 14px;background:#8b1e2d;color:#fff;border:1px solid #8b1e2d;border-radius:6px;cursor:pointer;font:inherit}button.ikincil{background:#fff;color:#8b1e2d}button:disabled{background:#6b7280;border-color:#6b7280;color:#fff}:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}small,.not{color:#5b6475}h2{font-size:17px;margin-top:32px}summary{cursor:pointer;margin-top:16px;font-weight:600}#durum,#onayDurum{min-height:1.5em;margin:12px 0 0}
 </style></head><body>
 <h1>TektikUYAP Ayarları</h1>
-<p><small>Evrak indirme adresi şablonları. <code>{evrakId}</code>, <code>{dosyaId}</code> ve <code>{yargiTuru}</code> yer tutucuları otomatik doldurulur. UYAP adresi değişirse, portalda bir evrakı tek başına indirirken tarayıcının Geliştirici Araçları → Ağ sekmesinde görünen adresi buraya yazın ve adresteki gerçek kimliklerin yerine bu yer tutucuları koyun.</small></p>
-<label for="avukat">Avukat UYAP</label><input id="avukat">
-<label for="bilirkisi">Bilirkişi UYAP</label><input id="bilirkisi">
-<label for="vatandas">Vatandaş UYAP</label><input id="vatandas">
-<label for="delayMs">İstekler arası bekleme (ms)</label><input id="delayMs" type="number" min="0">
-<button id="kaydet" disabled>Kaydet</button> <button id="sifirla" disabled>Varsayılana dön</button> <span id="durum"></span>
-<script src="defaults.js"></script><script src="options.js"></script>
+<p>Çoğu kullanıcının bu sayfada değişiklik yapması gerekmez.</p>
+<label for="delayMs">Evraklar arasında bekleme (milisaniye)</label><input id="delayMs" type="number" step="500" aria-describedby="bekleme-not durum">
+<small id="bekleme-not">En az 3000 (3 saniye). Daha uzun bekleme UYAP'ı daha az yorar.</small>
+<details id="gelismis"><summary>Gelişmiş: UYAP indirme adresleri</summary>
+<p id="adres-not"><small>UYAP'ın indirme adresi değişirse, portalda bir evrakı tek başına indirirken tarayıcının Geliştirici Araçları → Ağ sekmesinde görünen adresi buraya yazın ve adresteki gerçek kimliklerin yerine <code>{evrakId}</code>, <code>{dosyaId}</code> ve <code>{yargiTuru}</code> koyun. Yalnızca UYAP portalının kendi adresi kabul edilir.</small></p>
+<label for="avukat">Avukat UYAP</label><input id="avukat" type="text" spellcheck="false" aria-describedby="adres-not durum">
+<label for="bilirkisi">Bilirkişi UYAP</label><input id="bilirkisi" type="text" spellcheck="false" aria-describedby="adres-not durum">
+<label for="vatandas">Vatandaş UYAP</label><input id="vatandas" type="text" spellcheck="false" aria-describedby="adres-not durum">
+</details>
+<button id="kaydet" disabled>Kaydet</button><button id="sifirla" class="ikincil" disabled>Varsayılana dön</button>
+<p id="durum" role="status"></p>
+<h2>Onayınız</h2>
+<p id="onayDurum" role="status" tabindex="-1"></p>
+<button id="onayGeri" class="ikincil" hidden>Onayımı geri al</button>
+<script src="defaults.js"></script><script src="ayar.js"></script><script src="options.js"></script>
 </body></html>
